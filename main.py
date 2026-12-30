@@ -16,11 +16,21 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 def telegram(method: str, payload: dict):
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN is not configured")
-    response = requests.post(f"{API}/{method}", json=payload, timeout=20)
-    response.raise_for_status()
+
+    response = requests.post(
+        f"{API}/{method}",
+        json=payload,
+        timeout=20
+    )
+
     data = response.json()
-    if not data.get("ok"):
-        raise RuntimeError(data.get("description", "Telegram API error"))
+
+    if not response.ok or not data.get("ok"):
+        raise RuntimeError(
+            f"Telegram API error ({response.status_code}): "
+            f"{data.get('description', 'Unknown error')}"
+        )
+
     return data
 
 @app.on_event("startup")
