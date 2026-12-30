@@ -9,7 +9,28 @@ from fastapi.staticfiles import StaticFiles
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 APP_URL = os.getenv("APP_URL", "").strip().rstrip("/")
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip()
+ADMIN_ID = os.getenv("ADMIN_ID", "").strip()
+STATS_FILE = "bot_stats.json"
 API = f"https://api.telegram.org/bot{BOT_TOKEN}"
+def save_stat(message, command, result="команда"):
+    try:
+        with open(STATS_FILE, "r", encoding="utf-8") as file:
+            stats = json.load(file)
+    except (FileNotFoundError, json.JSONDecodeError):
+        stats = []
+
+    user = message.get("from", {})
+
+    stats.append({
+        "user_id": user.get("id"),
+        "username": user.get("username", "без username"),
+        "command": command,
+        "result": result,
+        "date": message.get("date")
+    })
+
+    with open(STATS_FILE, "w", encoding="utf-8") as file:
+        json.dump(stats, file, ensure_ascii=False, indent=2)
 
 app = FastAPI(title="GemrenVPN")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -73,6 +94,32 @@ async def webhook(request: Request):
     chat = message.get("chat") or {}
     chat_id = chat.get("id")
 
+    command = text.split(" ", 1)[0].split("@")[0]
+    sender_id = str(message.get("from", {}).get("id", ""))
+
+    if command == "/stats" and chat.get("type") == "private":
+        if sender_id != ADMIN_ID:
+            return {"ok": True}
+
+        try:
+            with open(STATS_FILE, "r", encoding="utf-8") as file:
+                stats = json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError):
+            stats = []
+
+        lines = ["📊 Статистика GemrenVPN", f"Всего действий: {len(stats)}", ""]
+
+        for item in stats[-20:]:
+            lines.append(
+                f"@{item.get('username')} | ID: {item.get('user_id')} | "
+                f"{item.get('command')} | {item.get('result')}"
+            )
+
+        telegram("sendMessage", {
+            "chat_id": chat_id,
+            "text": "\n".join(lines)[:4000]
+        })
+        return {"ok": True}
     if chat_id and text.split(" ", 1)[0].split("@")[0] == "/start":
         keyboard = {
             "inline_keyboard": [[{
@@ -102,12 +149,14 @@ async def webhook(request: Request):
             promo_data = {"activated": []}
 
         if user_id in promo_data["activated"]:
+            save_stat(message, "/promo_2AKTIVL1MVPN123", "уже активирован")
             telegram("sendMessage", {
                 "chat_id": chat_id,
                 "text": "Ты уже активировал этот промокод."
             })
 
         elif len(promo_data["activated"]) >= 3:
+            save_stat(message, "/promo_2AKTIVL1MVPN123", "лимит исчерпан")
             telegram("sendMessage", {
                 "chat_id": chat_id,
                 "text": "Активации окончены."
@@ -119,6 +168,7 @@ async def webhook(request: Request):
             with open("promo_data.json", "w", encoding="utf-8") as file:
                 json.dump(promo_data, file)
 
+            save_stat(message, "/promo_2AKTIVL1MVPN123", "успешно активирован")
             telegram("sendMessage", {
                 "chat_id": chat_id,
                 "text": "Чтобы получить Limited VPN напиши @MrGemren это сообщение: LVPN1ORIWIN"
@@ -138,6 +188,10 @@ async def webhook(request: Request):
 
     command = text.split(" ", 1)[0].split("@")[0]
     user_id = str(message.get("from", {}).get("id", ""))
+    
+    if text.startswith("/") and command != "/promo_2AKTIVL1MVPN123":
+        if command not in secret_promos:
+            save_stat(message, command)
 
     if chat_id and command in secret_promos and user_id:
         promo_file = "secret_promos.json"
@@ -152,9 +206,11 @@ async def webhook(request: Request):
 
         if user_id in activated:
             reply = "Ты уже активировал этот промокод."
+            result = "уже активирован"
 
         elif len(activated) >= 2:
             reply = "Активации окончены."
+            result = "лимит исчерпан"
 
         else:
             activated.append(user_id)
@@ -164,6 +220,9 @@ async def webhook(request: Request):
                 json.dump(promo_data, file, ensure_ascii=False)
 
             reply = secret_promos[command]["message"]
+            result = "успешно активирован"
+
+        save_stat(message, command, result)
 
         telegram("sendMessage", {
             "chat_id": chat_id,
