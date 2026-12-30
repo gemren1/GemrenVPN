@@ -1,3 +1,4 @@
+import json
 import os
 import hmac
 import requests
@@ -84,4 +85,42 @@ async def webhook(request: Request):
             "text": "Добро пожаловать в бот ЛУЧШЕГО бесплатного VPN созданного на WARP😎\n\n(Мы не пользуемся генераторами, а все кфг вручную).\n\nКупить или получить впн внизу",
             "reply_markup": keyboard
         })
+    
+    if chat_id and text.split(" ", 1)[0].split("@")[0] == "/promo":
+        telegram("sendMessage", {
+            "chat_id": chat_id,
+            "text": "Эта команда для ввода промокодов. Промокоды раздают в тгк: @gemrenvpn\n\nШаблон для ввода /promo_промокод"
+        })
+
+    if chat_id and text == "/promo_2AKTIVL1MVPN123":
+        user_id = str(message.get("from", {}).get("id", ""))
+
+        try:
+            with open("promo_data.json", "r", encoding="utf-8") as file:
+                promo_data = json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError):
+            promo_data = {"activated": []}
+
+        if user_id in promo_data["activated"]:
+            telegram("sendMessage", {
+                "chat_id": chat_id,
+                "text": "Ты уже активировал этот промокод."
+            })
+
+        elif len(promo_data["activated"]) >= 3:
+            telegram("sendMessage", {
+                "chat_id": chat_id,
+                "text": "Активации окончены."
+            })
+
+        else:
+            promo_data["activated"].append(user_id)
+
+            with open("promo_data.json", "w", encoding="utf-8") as file:
+                json.dump(promo_data, file)
+
+            telegram("sendMessage", {
+                "chat_id": chat_id,
+                "text": "Чтобы получить Limited VPN напиши @MrGemren это сообщение: LVPN1ORIWIN"
+            })
     return {"ok": True}
