@@ -123,4 +123,50 @@ async def webhook(request: Request):
                 "chat_id": chat_id,
                 "text": "Чтобы получить Limited VPN напиши @MrGemren это сообщение: LVPN1ORIWIN"
             })
+    
+    secret_promos = {
+        "/promo_GSECR3T1VPNEMREN": {
+            "message": "Вы ввели успешно промокод! Чтобы получить конфиг напишите в @gemrenpredbot это: FrESCRET7PM (Бот может ответить не сразу от нескольких минут до нескольких часов)"
+        },
+        "/promo_r34llimvpn": {
+            "message": "Вы ввели успешно промокод! Чтобы получить конфиг напишите в @gemrenpredbot это: L1MPPN111 (Бот может ответить не сразу от нескольких минут до нескольких часов)"
+        },
+        "/promo_ADM1N1PNG3M": {
+            "message": "Вы ввели успешно промокод! Чтобы получить конфиг напишите в @gemrenpredbot это: L3GADM1NPPN (Бот может ответить не сразу от нескольких минут до нескольких часов)"
+        }
+    }
+
+    command = text.split(" ", 1)[0].split("@")[0]
+    user_id = str(message.get("from", {}).get("id", ""))
+
+    if chat_id and command in secret_promos and user_id:
+        promo_file = "secret_promos.json"
+
+        try:
+            with open(promo_file, "r", encoding="utf-8") as file:
+                promo_data = json.load(file)
+        except (FileNotFoundError, json.JSONDecodeError):
+            promo_data = {}
+
+        activated = promo_data.get(command, [])
+
+        if user_id in activated:
+            reply = "Ты уже активировал этот промокод."
+
+        elif len(activated) >= 2:
+            reply = "Активации окончены."
+
+        else:
+            activated.append(user_id)
+            promo_data[command] = activated
+
+            with open(promo_file, "w", encoding="utf-8") as file:
+                json.dump(promo_data, file, ensure_ascii=False)
+
+            reply = secret_promos[command]["message"]
+
+        telegram("sendMessage", {
+            "chat_id": chat_id,
+            "text": reply
+        })
     return {"ok": True}
