@@ -81,7 +81,7 @@ async def webhook(request: Request):
         }
         telegram("sendMessage", {
             "chat_id": chat_id,
-            "text": "Добро пожаловать в бот гемрен впн. Купить или получить впн внизу",
+            "text": "Добро пожаловать в бот ЛУЧШЕГО бесплатного VPN созданного на WARP😎\n\n(Мы не пользуемся генераторами, а все кфг вручную).\n\nКупить или получить впн внизу",
             "reply_markup": keyboard
         })
     return {"ok": True}
